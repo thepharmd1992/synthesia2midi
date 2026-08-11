@@ -20,7 +20,7 @@ def _load_module(name: str, path: Path):
 
 def _main_guard_calls(path: Path) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    guard = next(
+    guards = [
         node
         for node in tree.body
         if isinstance(node, ast.If)
@@ -29,9 +29,10 @@ def _main_guard_calls(path: Path) -> set[str]:
             isinstance(part, ast.Constant) and part.value == "__main__"
             for part in ast.walk(node.test)
         )
-    )
+    ]
     return {
         ast.unparse(node.func)
+        for guard in guards
         for node in ast.walk(guard)
         if isinstance(node, ast.Call)
     }

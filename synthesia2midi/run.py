@@ -15,6 +15,17 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
 
+from synthesia2midi.single_instance import SingleInstanceGuard
+
+_instance_guard = None
+if __name__ == "__main__":
+    _instance_guard = SingleInstanceGuard()
+    try:
+        if not _instance_guard.acquire():
+            sys.exit(0)
+    except OSError as exc:
+        print(f"Warning: single-instance protection is unavailable: {exc}", file=sys.stderr)
+
 from synthesia2midi.runtime_paths import detect_runtime_paths
 from synthesia2midi.package_self_check import maybe_run_package_self_check
 from synthesia2midi.version import APP_VERSION, RELEASE_APP_NAME
@@ -160,6 +171,9 @@ if __name__ == "__main__":
         sys.exit(1)
 
     finally:
+        if _instance_guard is not None:
+            _instance_guard.release()
+
         # Always show where the log file is
         if sys.platform == "win32":
             print(f"\nLog file saved to: {log_file}")

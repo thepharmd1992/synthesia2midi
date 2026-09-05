@@ -37,6 +37,7 @@ Rules:
 | Path | Responsibility |
 |---|---|
 | `run.py` | User-facing launcher; uses `.venv` internally. |
+| `synthesia2midi/synthesia2midi/single_instance.py` | Dependency-free per-user process lock acquired before logging and Qt startup. |
 | `setup_env.py` | Cross-platform setup/check script. Do not replace it with OS-specific wrappers without a clear reason. |
 | `synthesia2midi/synthesia2midi/main.py` | Qt root window composition, menus, hotkeys, lifecycle, public UI update adapter methods. |
 | `tools/midi_touchup_editor_rust/` | Separate Rust touch-up editor process launched by Python. |

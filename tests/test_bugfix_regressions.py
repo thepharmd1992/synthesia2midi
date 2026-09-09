@@ -848,10 +848,11 @@ def test_assisted_calibration_scan_cancel_processes_events_and_stops(monkeypatch
 
 
 def test_assisted_calibration_no_result_does_not_apply_or_save(monkeypatch):
+    from synthesia2midi.gui.assisted_calibration_dialog import AssistedCalibrationDecision
     QApplication.instance() or QApplication([])
     save_log = []
     controller = _make_assisted_calibration_controller(save_log=save_log)
-    info_calls = []
+    reviewed = []
     applied = []
     detection = controller.app_state.detection
     overlay = controller.app_state.overlays[0]
@@ -871,8 +872,13 @@ def test_assisted_calibration_no_result_does_not_apply_or_save(monkeypatch):
         },
     )
 
-    def unexpected_question(*_args, **_kwargs):
-        raise AssertionError("empty proposals should not reach confirmation")
+    class EmptyReview:
+        def __init__(self, result, *_args):
+            reviewed.append(result)
+            self.decision = AssistedCalibrationDecision.KEEP
+
+        def exec(self):
+            pass
 
     monkeypatch.setattr(
         "synthesia2midi.gui.calibration_wizard_controller.build_assisted_calibration_proposal",
@@ -882,8 +888,9 @@ def test_assisted_calibration_no_result_does_not_apply_or_save(monkeypatch):
         "synthesia2midi.gui.calibration_wizard_controller.apply_assisted_calibration_proposal",
         lambda *_args, **_kwargs: applied.append("applied"),
     )
-    monkeypatch.setattr(QMessageBox, "question", unexpected_question)
-    monkeypatch.setattr(QMessageBox, "information", lambda *args, **kwargs: info_calls.append((args, kwargs)))
+    monkeypatch.setattr(
+        "synthesia2midi.gui.calibration_wizard_controller.AssistedCalibrationDialog", EmptyReview,
+    )
 
     result = controller._run_assisted_auto_calibration(
         np.full((8, 8, 3), 245, dtype=np.uint8),
@@ -893,8 +900,8 @@ def test_assisted_calibration_no_result_does_not_apply_or_save(monkeypatch):
     assert result is False
     assert applied == []
     assert save_log == []
-    assert len(info_calls) == 1
-    assert "No lit examples were found" in info_calls[0][0][2]
+    assert len(reviewed) == 1
+    assert reviewed[0].quick_scan
     assert dict(detection.exemplar_key_type_enabled) == original_enabled
     assert dict(detection.exemplar_lit_colors) == original_colors
     assert dict(detection.exemplar_lit_histograms) == original_hists

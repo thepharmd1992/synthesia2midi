@@ -4,6 +4,14 @@
 <context>
     <name>AssistedCalibrationDialog</name>
     <message>
+        <source>Full Scan (up to four colors)</source>
+        <translation>Varredura completa (até quatro cores)</translation>
+    </message>
+    <message>
+        <source>Quick scan checks up to 60 seconds of video, with about 15 seconds of processing. Use the found examples, or run a Full Scan from the selected frame to search for missing examples and additional colors.</source>
+        <translation>A varredura rápida analisa até 60 segundos de vídeo, com cerca de 15 segundos de processamento. Use os exemplos encontrados ou execute uma varredura completa a partir do quadro selecionado para buscar exemplos ausentes e cores adicionais.</translation>
+    </message>
+    <message>
         <location filename="../gui/assisted_calibration_dialog.py" line="33"/>
         <source>Assisted Calibration</source>
         <translation>Calibração assistida</translation>

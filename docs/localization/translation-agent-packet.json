@@ -49,6 +49,20 @@
   "entries": [
     {
       "context": "AssistedCalibrationDialog",
+      "source": "Full Scan (up to four colors)",
+      "placeholders": [],
+      "locations": [],
+      "notes": ""
+    },
+    {
+      "context": "AssistedCalibrationDialog",
+      "source": "Quick scan checks up to 60 seconds of video, with about 15 seconds of processing. Use the found examples, or run a Full Scan from the selected frame to search for missing examples and additional colors.",
+      "placeholders": [],
+      "locations": [],
+      "notes": ""
+    },
+    {
+      "context": "AssistedCalibrationDialog",
       "source": "Assisted Calibration",
       "placeholders": [],
       "locations": [

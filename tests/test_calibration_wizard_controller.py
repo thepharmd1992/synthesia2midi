@@ -531,3 +531,48 @@ def test_proposal_summary_uses_dynamic_color_family_labels():
 
     assert "Color 4 Natural: found" in summary
     assert "Left/Right refer" not in summary
+
+
+def test_default_scan_is_bounded_and_full_scan_reuses_original_baseline(monkeypatch):
+    controller, state = _controller_with_seeded_state()
+    controller.video_session.total_frames = 10000
+    controller.video_session.fps = 30.0
+    original = _state_signature(state)
+    _patch_assisted_dependencies(monkeypatch, state, _proposal())
+    scans = []
+    def build(*args, **kwargs):
+        scans.append(kwargs)
+        return _proposal()
+    monkeypatch.setattr(controller_module, "build_assisted_calibration_proposal", build)
+    decisions = iter([AssistedCalibrationDecision.FULL_SCAN, AssistedCalibrationDecision.KEEP])
+    reviews = []
+    class Review:
+        def __init__(self, proposal, *_args):
+            reviews.append(proposal)
+            self.decision = next(decisions)
+        def exec(self):
+            pass
+    monkeypatch.setattr(controller_module, "AssistedCalibrationDialog", Review)
+
+    assert not controller._run_assisted_auto_calibration(np.zeros((4, 4, 3), dtype=np.uint8), 100)
+    assert scans[0]["settings"].target_family_count == 2
+    assert scans[0]["settings"].max_scan_seconds == 15.0
+    assert scans[0]["end_frame"] == 1900
+    assert scans[1]["settings"].target_family_count == 4
+    assert scans[1]["settings"].max_scan_seconds is None
+    assert scans[1]["end_frame"] == 9999
+    assert [scan["baseline_frame_index"] for scan in scans] == [100, 100]
+    assert [review.quick_scan for review in reviews] == [True, False]
+    assert _state_signature(state) == original
+
+
+def test_cancel_full_scan_restores_original_calibration(monkeypatch):
+    controller, state = _controller_with_seeded_state()
+    original = _state_signature(state)
+    _patch_assisted_dependencies(
+        monkeypatch, state, _proposal(), decision=AssistedCalibrationDecision.FULL_SCAN,
+    )
+    proposals = iter([_proposal(), _proposal(canceled=True)])
+    monkeypatch.setattr(controller_module, "build_assisted_calibration_proposal", lambda *a, **k: next(proposals))
+    assert not controller._run_assisted_auto_calibration(np.zeros((4, 4, 3), dtype=np.uint8), 0)
+    assert _state_signature(state) == original

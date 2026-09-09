@@ -22,6 +22,7 @@ class AssistedCalibrationDecision(str, Enum):
     USE = "use"
     RETRY = "retry"
     KEEP = "keep"
+    FULL_SCAN = "full_scan"
 
 
 class AssistedCalibrationDialog(QDialog):
@@ -57,6 +58,16 @@ class AssistedCalibrationDialog(QDialog):
         )
         self.summary_label.setWordWrap(True)
         layout.addWidget(self.summary_label)
+
+        self.scan_scope_label = QLabel(
+            self.tr(
+                "Quick scan checks up to 60 seconds of video, with about 15 seconds of processing. "
+                "Use the found examples, or run a Full Scan from the selected frame to search for missing examples and additional colors."
+            ) if self.proposal.quick_scan else ""
+        )
+        self.scan_scope_label.setWordWrap(True)
+        self.scan_scope_label.setVisible(self.proposal.quick_scan)
+        layout.addWidget(self.scan_scope_label)
 
         translated_warnings = [
             translated
@@ -101,8 +112,15 @@ class AssistedCalibrationDialog(QDialog):
         self.use_button = QPushButton(self.tr("Use These Examples"))
         self.use_button.setMinimumHeight(36)
         self.use_button.setDefault(True)
+        self.use_button.setEnabled(any(item.rgb is not None for item in assignments.values()))
         self.use_button.clicked.connect(self._use)
         button_layout.addWidget(self.use_button, 2, 0)
+        self.full_scan_button = QPushButton(self.tr("Full Scan (up to four colors)"))
+        self.full_scan_button.setMinimumHeight(36)
+        self.full_scan_button.clicked.connect(self._full_scan)
+        self.full_scan_button.setVisible(self.proposal.quick_scan)
+        if self.proposal.quick_scan:
+            button_layout.addWidget(self.full_scan_button, 3, 0)
         layout.addLayout(button_layout)
         layout.activate()
         opening_hint = self.sizeHint()
@@ -113,6 +131,10 @@ class AssistedCalibrationDialog(QDialog):
 
     def _use(self) -> None:
         self.decision = AssistedCalibrationDecision.USE
+        self.accept()
+
+    def _full_scan(self) -> None:
+        self.decision = AssistedCalibrationDecision.FULL_SCAN
         self.accept()
 
     def _retry(self) -> None:

@@ -1,4 +1,5 @@
 import numpy as np
+from dataclasses import replace
 from PySide6.QtWidgets import QApplication
 
 from synthesia2midi.detection.assisted_calibration import (
@@ -124,4 +125,29 @@ def test_assisted_dialog_stacks_actions_for_long_translations():
         assert button_layout.columnCount() == 1
     finally:
         dialog.close()
+        dialog.deleteLater()
+
+
+def test_quick_review_offers_full_scan_without_applying_partial_examples():
+    QApplication.instance() or QApplication([])
+    dialog = AssistedCalibrationDialog(replace(_proposal(), quick_scan=True))
+    try:
+        assert dialog.use_button.isEnabled()
+        assert not dialog.full_scan_button.isHidden()
+        assert "60 seconds" in dialog.scan_scope_label.text()
+        dialog.full_scan_button.click()
+        assert dialog.decision is AssistedCalibrationDecision.FULL_SCAN
+    finally:
+        dialog.deleteLater()
+
+
+def test_empty_quick_review_disables_use_but_allows_full_scan():
+    QApplication.instance() or QApplication([])
+    proposal = _proposal()
+    empty = replace(proposal.assignment_result, assignments={}, family_count=0)
+    dialog = AssistedCalibrationDialog(replace(proposal, quick_scan=True, assignment_result=empty, candidate_count=0))
+    try:
+        assert not dialog.use_button.isEnabled()
+        assert not dialog.full_scan_button.isHidden()
+    finally:
         dialog.deleteLater()

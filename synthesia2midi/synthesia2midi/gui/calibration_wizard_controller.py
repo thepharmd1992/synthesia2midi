@@ -4,6 +4,8 @@ from __future__ import annotations
 import cv2
 import copy
 import logging
+import math
+from dataclasses import replace
 from typing import Any, Dict, Optional
 
 import numpy as np
@@ -478,74 +480,17 @@ class CalibrationWizardController:
                 return False
         try:
             capture_unlit_references_from_frame(baseline_frame_rgb, self.app_state.overlays)
-
-            total_frames = getattr(self.video_session, "total_frames", baseline_frame_index + 1)
-            total_frames = total_frames or (baseline_frame_index + 1)
-            end_frame = max(baseline_frame_index, total_frames - 1)
-            progress_parent = self.app if isinstance(self.app, QWidget) else None
-            progress = QProgressDialog(
-                translate("CalibrationWizardController", "Scanning for lit key examples..."),
-                translate("CalibrationWizardController", "Cancel"),
-                baseline_frame_index,
-                end_frame,
-                progress_parent,
-            )
-            progress.setWindowTitle(translate("CalibrationWizardController", "Assisted Calibration"))
-            progress.setMinimumDuration(0)
         except Exception:
             self._restore_calibration_state(calibration_snapshot)
             self._set_assisted_calibration_guide_state("kept")
             raise
 
-        def progress_callback(current_frame: int, final_frame: int) -> bool:
-            progress.setMaximum(final_frame)
-            progress.setValue(current_frame)
-            QApplication.processEvents()
-            return not progress.wasCanceled()
-
         try:
-            proposal = build_assisted_calibration_proposal(
-                self._frame_provider_rgb,
-                self.app_state.overlays,
-                baseline_frame_index=baseline_frame_index,
-                end_frame=end_frame,
-                settings=ExemplarScanSettings(),
-                progress_callback=progress_callback,
-                saved_anchors=self._saved_family_anchors(),
-            )
-        except Exception:
-            progress.close()
-            self._restore_calibration_state(calibration_snapshot)
-            self._set_assisted_calibration_guide_state("kept")
-            raise
-        progress.close()
-        if proposal.canceled:
-            self._restore_calibration_state(calibration_snapshot)
-            self._set_assisted_calibration_guide_state("kept")
-            return False
-        if not self._proposal_has_usable_assignments(proposal):
-            self._restore_calibration_state(calibration_snapshot)
-            self._set_assisted_calibration_guide_state("none_found")
-            QMessageBox.information(
-                self.app if isinstance(self.app, QWidget) else None,
-                translate("CalibrationWizardController", "Assisted Calibration"),
-                translate(
-                    "CalibrationWizardController",
-                    "No lit examples were found for assisted calibration. Existing calibration samples were left unchanged.",
-                ),
-            )
-            return False
-
-        try:
-            dialog = AssistedCalibrationDialog(
-                proposal,
-                self.app if isinstance(self.app, QWidget) else None,
-            )
-            dialog.exec()
-            if dialog.decision is not AssistedCalibrationDecision.USE:
+            proposal, decision = self._scan_and_review_lit_examples(baseline_frame_index)
+            if decision is not AssistedCalibrationDecision.USE or not self._proposal_has_usable_assignments(proposal):
                 self._restore_calibration_state(calibration_snapshot)
                 self._set_assisted_calibration_guide_state(
-                    "retry" if dialog.decision is AssistedCalibrationDecision.RETRY else "kept"
+                    "retry" if decision is AssistedCalibrationDecision.RETRY else "kept"
                 )
                 return False
 
@@ -602,6 +547,58 @@ class CalibrationWizardController:
             self._restore_calibration_state(calibration_snapshot)
             self._set_assisted_calibration_guide_state("kept")
             raise
+
+    def _scan_and_review_lit_examples(self, baseline_frame_index: int):
+        """Review a bounded quick pass, optionally rerunning full discovery."""
+        total_frames = getattr(self.video_session, "total_frames", 0) or baseline_frame_index + 1
+        full_end_frame = max(baseline_frame_index, total_frames - 1)
+        fps = getattr(self.video_session, "fps", None)
+        if not isinstance(fps, (float, int)) or not math.isfinite(fps) or fps <= 0:
+            fps = 30.0
+        quick_scan = True
+        parent = self.app if isinstance(self.app, QWidget) else None
+        while True:
+            end_frame = (
+                min(full_end_frame, baseline_frame_index + max(1, int(fps * 60)))
+                if quick_scan else full_end_frame
+            )
+            settings = ExemplarScanSettings(
+                target_family_count=2 if quick_scan else 4,
+                max_scan_seconds=15.0 if quick_scan else None,
+            )
+            progress = QProgressDialog(
+                translate("CalibrationWizardController", "Scanning for lit key examples..."),
+                translate("CalibrationWizardController", "Cancel"),
+                baseline_frame_index, end_frame, parent,
+            )
+            progress.setWindowTitle(translate("CalibrationWizardController", "Assisted Calibration"))
+            progress.setMinimumDuration(0)
+
+            def progress_callback(current_frame: int, final_frame: int) -> bool:
+                progress.setMaximum(final_frame)
+                progress.setValue(current_frame)
+                QApplication.processEvents()
+                return not progress.wasCanceled()
+
+            try:
+                proposal = build_assisted_calibration_proposal(
+                    self._frame_provider_rgb, self.app_state.overlays,
+                    baseline_frame_index=baseline_frame_index,
+                    end_frame=end_frame, settings=settings,
+                    progress_callback=progress_callback,
+                    saved_anchors=self._saved_family_anchors(),
+                )
+            finally:
+                progress.close()
+            if proposal.canceled:
+                return proposal, AssistedCalibrationDecision.KEEP
+            proposal = replace(proposal, quick_scan=quick_scan)
+            dialog = AssistedCalibrationDialog(proposal, parent)
+            dialog.exec()
+            if quick_scan and dialog.decision is AssistedCalibrationDecision.FULL_SCAN:
+                quick_scan = False
+                continue
+            return proposal, dialog.decision
 
     def _queue_assisted_auto_calibration(
         self,

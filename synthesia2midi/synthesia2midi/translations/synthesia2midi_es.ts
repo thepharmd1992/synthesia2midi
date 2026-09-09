@@ -4,6 +4,14 @@
 <context>
     <name>AssistedCalibrationDialog</name>
     <message>
+        <source>Full Scan (up to four colors)</source>
+        <translation>Exploración completa (hasta cuatro colores)</translation>
+    </message>
+    <message>
+        <source>Quick scan checks up to 60 seconds of video, with about 15 seconds of processing. Use the found examples, or run a Full Scan from the selected frame to search for missing examples and additional colors.</source>
+        <translation>La exploración rápida revisa hasta 60 segundos de vídeo, con unos 15 segundos de procesamiento. Usa los ejemplos encontrados o ejecuta una exploración completa desde el fotograma seleccionado para buscar ejemplos faltantes y colores adicionales.</translation>
+    </message>
+    <message>
         <location filename="../gui/assisted_calibration_dialog.py" line="33"/>
         <source>Assisted Calibration</source>
         <translation>Calibración asistida</translation>

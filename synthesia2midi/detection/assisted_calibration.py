@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, field, replace
 from itertools import permutations
+import time
 from typing import TYPE_CHECKING, Callable, Dict, Literal, Optional, Sequence, Tuple
 
 import cv2
@@ -96,6 +97,7 @@ class AssistedCalibrationProposal:
     candidate_count: int
     canceled: bool = False
     warnings: Tuple[str, ...] = ()
+    quick_scan: bool = False
 
 
 @dataclass(frozen=True)
@@ -110,6 +112,9 @@ class ExemplarScanSettings:
     early_stop_min_slot_span_steps: int = 2
     early_stop_confirmation_steps: int = 6
     refinement_min_score_improvement: float = 10.0
+    # Library callers retain full discovery; the GUI explicitly requests two.
+    target_family_count: int = 4
+    max_scan_seconds: Optional[float] = None
 
 
 @dataclass
@@ -756,6 +761,7 @@ def build_assisted_calibration_proposal(
         scanned_frame_count=scanned,
         candidate_count=len(candidates),
         warnings=warnings,
+        quick_scan=settings.target_family_count == 2,
         canceled=canceled,
     )
 
@@ -916,6 +922,7 @@ def _refine_new_stable_slots(
     refined_slots: dict[tuple[int, KeyColor], _RefinedSlotState],
     progress_callback: Optional[ProgressCallback],
     progress_frame_index: int,
+    deadline: Optional[float] = None,
 ) -> bool:
     for assignment in assignments:
         for key_color, item in (
@@ -948,6 +955,8 @@ def _refine_new_stable_slots(
                     progress_frame_index, end_frame
                 ):
                     return True
+                if deadline is not None and time.monotonic() >= deadline:
+                    break
                 refined_frame = frame_cache.get(refined_index, frame_provider)
                 if refined_frame is None:
                     continue
@@ -985,14 +994,14 @@ def _refine_new_stable_slots(
     return False
 
 
-def _complete_four_family_evidence(
+def _complete_family_evidence(
     assignments,
     event_by_evidence_id: dict[int, _DiscoveryEvent],
     evidence_store: _DiscoveryEvidenceStore,
     settings: ExemplarScanSettings,
     stride: int,
 ) -> Optional[tuple[_FamilyEarlyStopEvidence, ...]]:
-    if len(assignments) != 4 or not all(assignment.complete for assignment in assignments):
+    if len(assignments) != settings.target_family_count or not all(assignment.complete for assignment in assignments):
         return None
 
     required_events = max(1, settings.early_stop_min_slot_events)
@@ -1036,12 +1045,12 @@ def _complete_four_family_evidence(
     return tuple(sorted(evidence, key=lambda item: item.hue))
 
 
-def _match_four_family_evidence(
+def _match_family_evidence(
     current: tuple[_FamilyEarlyStopEvidence, ...],
     initial: tuple[_FamilyEarlyStopEvidence, ...],
     family_hue_threshold: float = DEFAULT_FAMILY_HUE_THRESHOLD,
 ) -> Optional[tuple[tuple[_FamilyEarlyStopEvidence, _FamilyEarlyStopEvidence], ...]]:
-    if len(current) != 4 or len(initial) != 4:
+    if not current or len(current) != len(initial):
         return None
     matched = min(
         (
@@ -1082,10 +1091,16 @@ def _scan_candidates_with_diagnostics(
     complete_since_frame: Optional[int] = None
     confirmation_evidence: Optional[tuple[_FamilyEarlyStopEvidence, ...]] = None
     latest_complete_evidence: Optional[tuple[_FamilyEarlyStopEvidence, ...]] = None
+    deadline = (
+        time.monotonic() + max(0.0, settings.max_scan_seconds)
+        if settings.max_scan_seconds is not None else None
+    )
 
     for frame_index in range(start_frame, end_frame + 1, stride):
         if progress_callback is not None and not progress_callback(frame_index, end_frame):
             return [], scanned, True
+        if deadline is not None and time.monotonic() >= deadline:
+            break
 
         frame = frame_cache.get(frame_index, frame_provider)
         if frame is None:
@@ -1153,10 +1168,11 @@ def _scan_candidates_with_diagnostics(
                 refined_slots,
                 progress_callback,
                 frame_index,
+                deadline,
             )
             if refinement_canceled:
                 return [], scanned, True
-            latest_complete_evidence = _complete_four_family_evidence(
+            latest_complete_evidence = _complete_family_evidence(
                 assignments,
                 event_by_evidence_id,
                 evidence_store,
@@ -1174,7 +1190,7 @@ def _scan_candidates_with_diagnostics(
             confirmation_evidence is not None
             and latest_complete_evidence is not None
         ):
-            matched_evidence = _match_four_family_evidence(
+            matched_evidence = _match_family_evidence(
                 latest_complete_evidence,
                 confirmation_evidence,
             )
@@ -1221,6 +1237,7 @@ def _scan_candidates_with_diagnostics(
             refined_slots,
             progress_callback,
             end_frame,
+            deadline,
         )
         if refinement_canceled:
             return [], scanned, True

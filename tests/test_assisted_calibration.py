@@ -1064,6 +1064,77 @@ def test_scanner_continues_to_end_after_confirmed_two_family_exemplars():
     assert set(range(41)).issubset(calls)
 
 
+def test_quick_scan_stops_after_two_confirmed_families_with_same_exemplars():
+    events = tuple(
+        (family, start, start + 10)
+        for family in range(2)
+        for start in (10, 40, 110)
+    )
+    overlays, provider = _four_family_scanner_fixture(events)
+    counts = []
+    results = []
+    for target in (2, 4):
+        candidates, scanned, canceled = scan_lit_exemplar_candidates(
+            provider, overlays, 0, 3000,
+            settings=ExemplarScanSettings(target_family_count=target),
+        )
+        assert not canceled
+        counts.append(scanned)
+        result = assign_exemplar_slots(candidates)
+        assert result.family_count == 2
+        assert not result.missing_slots
+        results.append({slot: item.rgb for slot, item in result.assignments.items()})
+    assert results[0] == results[1]
+    assert counts[0] < counts[1] * 0.2
+
+
+def test_quick_scan_does_not_stop_on_only_two_bursts_without_fresh_confirmation():
+    events = tuple(event for family in range(2) for event in _two_bursts(family, 10))
+    overlays, provider = _four_family_scanner_fixture(events)
+    _, scanned, canceled = scan_lit_exemplar_candidates(
+        provider, overlays, 0, 300,
+        settings=ExemplarScanSettings(target_family_count=2),
+    )
+    assert not canceled
+    assert scanned == 31
+
+
+def test_scan_time_budget_returns_partial_results_without_canceling(monkeypatch):
+    from synthesia2midi.detection import assisted_calibration as module
+
+    elapsed = [0.0]
+    events = tuple((0, start, start + 10) for start in (10, 40, 110))
+    overlays, base_provider = _four_family_scanner_fixture(events)
+    monkeypatch.setattr(module.time, "monotonic", lambda: elapsed[0])
+    def provider(index):
+        elapsed[0] += 0.1
+        return base_provider(index)
+
+    candidates, scanned, canceled = scan_lit_exemplar_candidates(
+        provider, overlays, 0, 3000,
+        settings=ExemplarScanSettings(target_family_count=2, max_scan_seconds=3.0),
+    )
+    assert not canceled
+    assert elapsed[0] < 3.2
+    assert scanned < 31
+    assert candidates
+
+
+def test_full_scan_discovers_third_family_after_quick_window():
+    events = tuple(
+        (family, start, start + 10)
+        for family, starts in ((0, (10, 40, 110)), (1, (10, 40, 110)), (2, (2100, 2140)))
+        for start in starts
+    )
+    overlays, provider = _four_family_scanner_fixture(events)
+    candidates, _, canceled = scan_lit_exemplar_candidates(
+        provider, overlays, 0, 3000,
+        settings=ExemplarScanSettings(target_family_count=4),
+    )
+    assert not canceled
+    assert assign_exemplar_slots(candidates).family_count == 3
+
+
 def test_scanner_uses_fresh_evidence_after_output_candidate_bucket_is_full():
     overlays = [
         _overlay(key_id=1, note="C", x=0, y=0, width=4, height=4, key_type="LW"),

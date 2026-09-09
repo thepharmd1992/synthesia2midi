@@ -50,6 +50,8 @@ git diff --check
 
 ## Localization Gate
 
+For assisted calibration changes, `tests/test_assisted_calibration.py` covers quick/full stopping, late families, evidence stability, and cooperative time limits. `tests/test_calibration_wizard_controller.py`, `tests/test_assisted_calibration_dialog.py`, and `tests/test_bugfix_regressions.py` cover review choices and rollback. Use the full gate above plus localization checks when changing review text. Synthetic work-count comparisons do not measure real-video decode time.
+
 The GUI localization audit is deterministic and does not require real videos, network access, or visible GUI windows. The tracked manifest is `docs/localization/ui-string-manifest.json`.
 
 ```bash

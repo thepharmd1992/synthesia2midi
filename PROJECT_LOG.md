@@ -23,6 +23,8 @@ The v0.2.2 release recovery is complete. Backlog remains the project-status sour
 
 ## Completed
 
+- 2026-09-08 TASK-29: bounded two-family lit-key scanning with optional full discovery, partial/empty review, translated controls, and 617 passing Python tests. [Behavior contract](backlog/docs/product/quick-lit-calibration.md). The earlier TASK-27/28 Desktop and video-folder fixes remain uncommitted in the working tree.
+
 - 2026-08-31 v0.2.2 release recovery: repaired PyInstaller 6 bundle-root lookup and packaged-helper validation, rejected Chocolatey/script shims, fixed Guide alignment-review progression and Unicode MIDI metadata, verified the exact reported YouTube 403 fallback, published and independently checked Windows/macOS assets, closed GitHub issue #9, and reconciled TASK-9/TASK-26 as Done.
 - 2026-06-08 Backlog/Spec Kit workflow foundation: installed Backlog under `backlog/`, Spec Kit under `.specify/` with Codex skills, created an inactive Spec Kit feature pointer, recorded the planning decision, and added starter process/product/parking-lot Backlog docs.
 - 2026-05-29 M0 docs consistency pass: added a docs index, confirmed root `AGENTS.md` as the single canonical agent operating model, and moved duplicated active command/runbook instructions back to `README.md` and `docs/testing.md` links.

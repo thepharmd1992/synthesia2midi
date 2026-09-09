@@ -105,6 +105,8 @@ When adding a new user action, first ask: can `ControlSignalManager` wire direct
 
 ## Detection Architecture
 
+Assisted calibration uses `ExemplarScanSettings` to separate the bounded two-family GUI quick scan from full four-family discovery. `CalibrationWizardController` owns scan/review decisions and rollback; the pure scanner owns evidence, refinement, and cooperative processing limits. See [quick calibration behavior](backlog/docs/product/quick-lit-calibration.md).
+
 Keep `synthesia2midi.detection.monolithic_detector.MonolithicPianoDetector` import/API compatibility unless a task explicitly removes it with migration coverage.
 
 The detector is split into behavior stages:

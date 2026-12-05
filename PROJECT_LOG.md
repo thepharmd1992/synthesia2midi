@@ -19,7 +19,7 @@ A refactor wave that keeps behavior stable while extracting low-risk `main.py` r
 
 ## Current Focus
 
-The v0.2.2 release recovery is complete. Backlog remains the project-status source, Spec Kit remains the non-trivial feature-planning source, and root `AGENTS.md` remains the canonical agent operating contract.
+The v0.2.2 release recovery is complete. Backlog remains the project-status source, and root `AGENTS.md` remains the canonical agent operating contract.
 
 ## Completed
 
@@ -58,7 +58,8 @@ None known.
 
 ## Decisions / Rationale
 
-- Use Backlog as the planning memory and status surface. Use Spec Kit for non-trivial feature execution planning. Keep existing root docs canonical until specific content is deliberately migrated.
+- Use Backlog as the planning memory and status surface. Keep existing root docs canonical until specific content is deliberately migrated.
+- 2026-12-04 (Jeff): Spec Kit is no longer used; Backlog owns planning. Worktrees are allowed without asking (parallel work is common).
 - Track `AGENTS.md` in this repo because future development is intentionally agent-driven. The previous `.gitignore` rule for `AGENTS.md` was local-agent oriented and conflicted with the new operating model.
 - Use characterization-first extraction instead of rewriting `main.py` from scratch. The app reportedly works, so risk is behavior drift, not missing architecture.
 - Keep thin compatibility wrappers in `main.py` during extraction so existing Qt signal wiring can remain stable.
@@ -68,4 +69,4 @@ None known.
 
 ## Next Action
 
-Create or update a Backlog task before the next non-trivial product/refactor slice, then decide whether that slice needs Spec Kit planning.
+Create or update a Backlog task before the next non-trivial product/refactor slice.
